@@ -1,0 +1,6 @@
+{
+  "name": "PLC QUEST",
+  "description": "Akademi pemrograman PLC interaktif dari nol hingga mahir dalam Bahasa Indonesia dengan Ladder Diagram, simulator PLC, pustaka instruksi multi-vendor, dan studi kasus industri.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
