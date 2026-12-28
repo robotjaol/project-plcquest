@@ -7,15 +7,16 @@ import {
   Infinity as InfinityIcon,
   Lightbulb,
   X,
-  XCircle,
 } from 'lucide-react';
 import { LESSONS_BY_ID } from '../../data/curriculum';
 import { ALL_QUESTIONS, QUESTIONS_BY_ID } from '../../data/questions';
 import { SYMBOL_QUESTIONS } from '../../data/symbolQuestions';
 import { usePlcStore } from '../../store/usePlcStore';
 import { getDueReviewKeys } from '../../engine/progression';
-import { playBell, playSoftOops, playTap, playTrumpet } from '../../engine/soundEngine';
+import { playSoftOops, playSuccessPop, playSwitchClick, playTap, playTrumpet } from '../../engine/soundEngine';
 import { BitBotMascot } from '../mascot/BitBotMascot';
+import { MascotFeedbackOverlay } from '../mascot/MascotFeedbackOverlay';
+import { ConfettiBurst } from '../ui/ConfettiBurst';
 import { LadderDiagram } from '../diagrams/LadderDiagram';
 import { ElectricalSchematic } from '../diagrams/ElectricalSchematic';
 import { TimingDiagram } from '../diagrams/TimingDiagram';
@@ -106,7 +107,7 @@ export function LessonSessionView() {
     setChecked(true);
     setEarnedXp(res.awardedXp);
     if (ok) {
-      playBell();
+      playSuccessPop();
       setSessionCorrect((c) => c + 1);
       setSessionXp((x) => x + res.awardedXp);
     } else {
@@ -137,8 +138,9 @@ export function LessonSessionView() {
     const accuracy =
       questions.length > 0 ? Math.round((sessionCorrect / questions.length) * 100) : 100;
     return (
-      <div className="min-h-screen bg-[#F7F9FB] flex items-center justify-center p-5">
-        <div className="w-full max-w-[540px] card-duo p-8 text-center space-y-6">
+      <div className="min-h-screen bg-[#F7F9FB] flex items-center justify-center p-5 stage-enter">
+        <div className="relative w-full max-w-[540px] card-duo p-8 text-center space-y-6 overflow-hidden modal-spring-in">
+          <ConfettiBurst active />
           <div className="flex justify-center">
             <BitBotMascot loadout={mascotLoadout} size={136} waving happy floating interactive onTap={playTrumpet} />
           </div>
@@ -186,7 +188,7 @@ export function LessonSessionView() {
         </button>
         <div className="flex-1 h-4 bg-[#E5E5E5] rounded-full overflow-hidden">
           <div
-            className="h-full bg-[#58CC02] transition-all duration-300 rounded-full"
+            className="h-full bg-[#58CC02] transition-all duration-300 rounded-full progress-shimmer"
             style={{ width: `${Math.max(6, progressPct)}%` }}
           />
         </div>
@@ -344,10 +346,18 @@ export function LessonSessionView() {
                 const selected = selectedOption === opt.id;
                 const isAnswer = currentQuestion.correctIds.includes(opt.id);
                 let style = 'border-[#E5E5E5] bg-white hover:bg-[#F7F9FB] text-[#4B4B4B]';
+                let anim = 'card-pop-in';
                 if (checked) {
-                  if (isAnswer) style = 'border-[#58CC02] bg-[#58CC02]/12 text-[#166534]';
-                  else if (selected && !isAnswer) style = 'border-[#FF4B4B] bg-[#FF4B4B]/12 text-[#991B1B]';
-                  else style = 'border-[#E5E5E5] bg-white opacity-60 text-[#777777]';
+                  if (isAnswer) {
+                    style = 'border-[#58CC02] bg-[#58CC02]/12 text-[#166534]';
+                    anim = 'correct-burst';
+                  } else if (selected && !isAnswer) {
+                    style = 'border-[#FF4B4B] bg-[#FF4B4B]/12 text-[#991B1B]';
+                    anim = 'wrong-shake';
+                  } else {
+                    style = 'border-[#E5E5E5] bg-white opacity-60 text-[#777777]';
+                    anim = '';
+                  }
                 } else if (selected) {
                   style = 'border-[#1CB0F6] bg-[#1CB0F6]/10 text-[#0369A1] shadow-[0_3px_0_#1CB0F6]';
                 }
@@ -358,11 +368,13 @@ export function LessonSessionView() {
                     type="button"
                     disabled={checked}
                     onClick={() => {
-                      playTap();
+                      playSwitchClick(true);
                       setSelectedOption(opt.id);
                     }}
-                    className={`w-full text-left p-3.5 rounded-2xl border-2 flex items-center gap-3.5 transition-all cursor-pointer disabled:cursor-default ${style}`}
+                    style={{ animationDelay: `${idx * 40}ms` }}
+                    className={`relative w-full text-left p-3.5 rounded-2xl border-2 flex items-center gap-3.5 card-interactive cursor-pointer disabled:cursor-default ${anim} ${style}`}
                   >
+                    {checked && isAnswer && selected && <ConfettiBurst active />}
                     <span className="w-8 h-8 rounded-lg border-2 border-current/25 flex items-center justify-center font-mono text-xs font-extrabold shrink-0">
                       {idx + 1}
                     </span>
@@ -386,47 +398,40 @@ export function LessonSessionView() {
         )}
       </div>
 
-      {/* Bottom Sticky Validation / Feedback Drawer */}
-      <footer
-        className={`fixed bottom-0 left-0 right-0 z-30 border-t-2 transition-colors ${
-          checked
-            ? isCorrect
-              ? 'bg-[#DCFCE7] border-[#86EFAC]'
-              : 'bg-[#FEE2E2] border-[#FCA5A5]'
-            : 'bg-white border-[#E5E5E5]'
-        }`}
-      >
-        <div className="max-w-[920px] mx-auto px-4 md:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {checked && currentQuestion ? (
-            <div className="flex items-start gap-3">
-              {isCorrect ? (
-                <CheckCircle2 className="w-8 h-8 text-[#58CC02] shrink-0" />
-              ) : (
-                <XCircle className="w-8 h-8 text-[#FF4B4B] shrink-0" />
-              )}
-              <div>
-                <p className={`text-base font-black ${isCorrect ? 'text-[#166534]' : 'text-[#991B1B]'}`}>
-                  {isCorrect ? `Tepat sekali! ${earnedXp > 0 ? `+${earnedXp} XP` : ''}` : 'Kurang tepat — perhatikan konsepnya:'}
-                </p>
-                <p className={`text-xs md:text-sm leading-relaxed mt-0.5 ${isCorrect ? 'text-[#15803D]' : 'text-[#7F1D1D]'}`}>
-                  {!isCorrect && selectedOption && currentQuestion.misconceptionByOption?.[selectedOption]
-                    ? `${currentQuestion.misconceptionByOption[selectedOption]} `
-                    : ''}
-                  {currentQuestion.explanation}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs font-bold text-[#777777]">
-              {isConceptStep
-                ? 'Pahami diagram di atas, lalu lanjut ke latihan.'
+      {/* Frameless BitBot Mascot Speech Feedback (zero emdash!) */}
+      <MascotFeedbackOverlay
+        visible={Boolean(checked && currentQuestion)}
+        isCorrect={isCorrect}
+        headline={isCorrect ? 'Mantap, jawabanmu tepat!' : 'Belum tepat, ayo cek logikanya:'}
+        body={
+          currentQuestion
+            ? `${
+                !isCorrect && selectedOption && currentQuestion.misconceptionByOption?.[selectedOption]
+                  ? `${currentQuestion.misconceptionByOption[selectedOption]} `
+                  : ''
+              }${currentQuestion.explanation}`
+            : ''
+        }
+        xpBonus={earnedXp}
+        loadout={mascotLoadout}
+      />
+
+      {/* Sleek Neutral Action Dock */}
+      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 border-t-2 border-[#E5E5E5]">
+        <div className="max-w-[920px] mx-auto px-4 md:px-6 py-3.5 flex items-center justify-between gap-4">
+          <p className="text-xs font-bold text-[#777777]">
+            {isConceptStep
+              ? 'Pahami diagram di atas, lalu lanjut ke latihan.'
+              : checked
+                ? isCorrect
+                  ? 'Siap lanjut ke tantangan berikutnya?'
+                  : 'Pahami penjelasan BitBot lalu lanjutkan.'
                 : 'Pilih jawaban yang paling tepat berdasarkan logika Ladder.'}
-            </p>
-          )}
+          </p>
 
           <div className="shrink-0">
             {isConceptStep ? (
-              <button type="button" onClick={handleNext} className="btn-duo btn-duo-green h-12 px-8 text-sm w-full sm:w-auto">
+              <button type="button" onClick={handleNext} className="btn-duo btn-duo-green h-11 px-8 text-sm">
                 Lanjut
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -435,7 +440,7 @@ export function LessonSessionView() {
                 type="button"
                 disabled={!selectedOption}
                 onClick={handleCheckAnswer}
-                className="btn-duo btn-duo-green h-12 px-8 text-sm w-full sm:w-auto"
+                className="btn-duo btn-duo-green h-11 px-8 text-sm"
               >
                 Periksa
               </button>
@@ -443,7 +448,7 @@ export function LessonSessionView() {
               <button
                 type="button"
                 onClick={handleNext}
-                className={`btn-duo h-12 px-8 text-sm w-full sm:w-auto ${
+                className={`btn-duo h-11 px-8 text-sm ${
                   isCorrect ? 'btn-duo-green' : 'btn-duo-red'
                 }`}
               >

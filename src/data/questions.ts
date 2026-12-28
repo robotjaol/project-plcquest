@@ -1,5 +1,6 @@
 import type { LadderProgram, PlcQuestion, TimingSpec, VendorId } from '../types/plc';
 import { SYMBOL_QUESTIONS } from './symbolQuestions';
+import { generateCurriculumExpansion } from './practiceTracks';
 
 function mkLadder(
   id: string,
@@ -1439,10 +1440,13 @@ function generateStructuredQuestions(): PlcQuestion[] {
   return list;
 }
 
+export const EXPANSION_QUESTIONS: PlcQuestion[] = generateCurriculumExpansion(800);
+
 export const ALL_QUESTIONS: PlcQuestion[] = [
   ...CORE_QUESTIONS,
   ...generateStructuredQuestions(),
   ...SYMBOL_QUESTIONS,
+  ...EXPANSION_QUESTIONS,
 ];
 
 export const QUESTIONS_BY_ID: Record<string, PlcQuestion> = Object.fromEntries(

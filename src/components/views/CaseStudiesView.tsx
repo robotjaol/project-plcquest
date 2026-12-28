@@ -39,7 +39,7 @@ export function CaseStudiesView() {
   };
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-6">
+    <main className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-6 stage-enter">
       <div>
         <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF9600] mb-1">
           Troubleshooting Industri Nyata
@@ -63,7 +63,7 @@ export function CaseStudiesView() {
                 key={item.id}
                 type="button"
                 onClick={() => selectCase(item.id)}
-                className={`w-full text-left px-3.5 py-3 rounded-xl transition-colors cursor-pointer ${
+                className={`w-full text-left px-3.5 py-3 rounded-xl transition-all card-interactive cursor-pointer ${
                   active
                     ? 'bg-[#100F3E] text-white'
                     : 'hover:bg-[#F7F9FB] text-[#4B4B4B]'
@@ -83,7 +83,7 @@ export function CaseStudiesView() {
         </div>
 
         {/* Active Case Analysis */}
-        <article className="card-duo p-6 space-y-5 min-w-0">
+        <article key={cs.id} className="card-duo card-pop-in p-6 space-y-5 min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E5E5] pb-4">
             <div>
               <p className="text-xs font-bold text-[#FF9600] mb-1">

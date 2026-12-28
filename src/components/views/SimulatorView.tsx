@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
+import { AlertTriangle, Code2, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
 import { SIMULATION_SCENARIOS } from '../../data/simulations';
 import { usePlcStore } from '../../store/usePlcStore';
 import { createEmptyState, runScanCycle } from '../../engine/plcEngine';
@@ -7,6 +7,13 @@ import type { PlcMemoryState, ScanResult } from '../../types/plc';
 import { LadderDiagram } from '../diagrams/LadderDiagram';
 import { ProcessStage } from '../diagrams/ProcessStage';
 import { VENDOR_PROFILES } from '../../data/vendors';
+import { LadderBuilderPanel } from './LadderBuilderPanel';
+import { LadderFillBlankPanel } from './LadderFillBlankPanel';
+import { HmiCasesPanel } from './HmiCasesPanel';
+import { LadderExportModal } from '../simulator/LadderExportModal';
+import { playRelayClick, playSwitchClick, playTap } from '../../engine/soundEngine';
+
+type SimMode = 'lab' | 'builder' | 'rumpang' | 'hmi';
 
 const DT_MS = 100;
 
@@ -30,10 +37,13 @@ export function SimulatorView() {
   const scenario =
     SIMULATION_SCENARIOS.find((s) => s.id === activeScenarioId) ?? SIMULATION_SCENARIOS[0];
 
+  const [mode, setMode] = useState<SimMode>('lab');
+  const [exportOpen, setExportOpen] = useState(false);
   const [running, setRunning] = useState(true);
   const [simState, setSimState] = useState<PlcMemoryState>(() => initScenarioState(scenario.id).state);
   const [scanResult, setScanResult] = useState<ScanResult>(() => initScenarioState(scenario.id).scan);
   const stateRef = useRef<PlcMemoryState>(simState);
+  const prevOutputsRef = useRef<string>('');
 
   useEffect(() => {
     stateRef.current = simState;
@@ -51,6 +61,14 @@ export function SimulatorView() {
   const executeOneScan = useCallback(
     (dtMs: number = DT_MS) => {
       const res = runScanCycle(scenario.program, stateRef.current, dtMs);
+      const outSnap = ['Q0.0', 'Q0.1', 'Q0.2', 'Y0']
+        .map((k) => (res.nextState.bits[k] ? '1' : '0'))
+        .join('');
+      if (prevOutputsRef.current && outSnap !== prevOutputsRef.current) {
+        const gained = outSnap.split('').filter((ch, i) => ch === '1' && prevOutputsRef.current[i] === '0').length > 0;
+        playRelayClick(gained);
+      }
+      prevOutputsRef.current = outSnap;
       stateRef.current = res.nextState;
       setSimState(res.nextState);
       setScanResult(res);
@@ -68,11 +86,13 @@ export function SimulatorView() {
   }, [running, executeOneScan]);
 
   const handleToggleBit = (addr: string) => {
+    const nextVal = !stateRef.current.bits[addr];
+    playSwitchClick(nextVal);
     const next: PlcMemoryState = {
       ...stateRef.current,
       bits: {
         ...stateRef.current.bits,
-        [addr]: !stateRef.current.bits[addr],
+        [addr]: nextVal,
       },
     };
     stateRef.current = next;
@@ -80,6 +100,9 @@ export function SimulatorView() {
   };
 
   const handleSetBit = (addr: string, val: boolean) => {
+    if (Boolean(stateRef.current.bits[addr]) !== val) {
+      playSwitchClick(val);
+    }
     const next: PlcMemoryState = {
       ...stateRef.current,
       bits: {
@@ -113,43 +136,98 @@ export function SimulatorView() {
   const vendor = VENDOR_PROFILES[scenario.vendor];
 
   return (
-    <main className="max-w-[1320px] mx-auto px-4 md:px-8 py-6 space-y-6">
-      {/* Header & Scenario Picker */}
-      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6] mb-1">
-            Lab Simulator PLC Interaktif · {vendor.shortName}
-          </p>
-          <h1 className="text-2xl md:text-3xl font-black text-[#4B4B4B]">
-            {scenario.title}
-          </h1>
-          <p className="text-sm text-[#777777] mt-1 max-w-[70ch]">
-            {scenario.description}
-          </p>
+    <main className="max-w-[1320px] mx-auto px-4 md:px-8 py-6 space-y-6 stage-enter">
+      {/* Apple-clean 3-mode segmented switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div
+          role="tablist"
+          aria-label="Mode simulator PLC"
+          className="inline-flex flex-wrap p-1 rounded-2xl bg-[#F1F5F9] border border-[#E5E5E5] self-start"
+        >
+          {([
+            { id: 'lab', label: 'Lab Skenario' },
+            { id: 'builder', label: 'Rakit Ladder' },
+            { id: 'rumpang', label: 'Lengkapi Rumpang' },
+            { id: 'hmi', label: 'HMI 2D' },
+          ] as Array<{ id: SimMode; label: string }>).map((tab) => {
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  playTap();
+                  setMode(tab.id);
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-white text-[#100F3E] shadow-sm'
+                    : 'text-[#777777] hover:text-[#4B4B4B]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Scenario Selector */}
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="sim-scenario-select" className="text-xs font-extrabold text-[#777777]">
-            Skenario:
-          </label>
-          <select
-            id="sim-scenario-select"
-            value={scenario.id}
-            onChange={(e) => setActiveSimScenario(e.target.value)}
-            className="h-10 px-3 rounded-xl border-2 border-[#E5E5E5] bg-white text-sm font-bold text-[#4B4B4B] focus:outline-none focus:border-[#1CB0F6]"
-          >
-            {SIMULATION_SCENARIOS.map((sc) => (
-              <option key={sc.id} value={sc.id}>
-                [{sc.category}] {sc.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      </section>
+        {mode === 'lab' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="sim-scenario-select" className="text-xs font-extrabold text-[#777777]">
+              Skenario:
+            </label>
+            <select
+              id="sim-scenario-select"
+              value={scenario.id}
+              onChange={(e) => setActiveSimScenario(e.target.value)}
+              className="h-10 px-3 rounded-xl border-2 border-[#E5E5E5] bg-white text-sm font-bold text-[#4B4B4B] focus:outline-none focus:border-[#1CB0F6]"
+            >
+              {SIMULATION_SCENARIOS.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  [{sc.category}] {sc.title}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                playTap();
+                setExportOpen(true);
+              }}
+              className="btn-duo btn-duo-neutral h-10 px-3.5 text-xs"
+            >
+              <Code2 className="w-4 h-4" />
+              Ekspor Kode
+            </button>
+          </div>
+        )}
+      </div>
 
-      {/* Two-Zone Sandbox Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+      {mode === 'builder' ? (
+        <LadderBuilderPanel />
+      ) : mode === 'rumpang' ? (
+        <LadderFillBlankPanel />
+      ) : mode === 'hmi' ? (
+        <HmiCasesPanel />
+      ) : (
+        <>
+          {/* Lab Scenario Header */}
+          <section>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6] mb-1">
+              Lab Simulator PLC Interaktif · {vendor.shortName}
+            </p>
+            <h1 className="text-2xl md:text-3xl font-black text-[#4B4B4B]">
+              {scenario.title}
+            </h1>
+            <p className="text-sm text-[#777777] mt-1 max-w-[70ch]">
+              {scenario.description}
+            </p>
+          </section>
+
+          {/* Two-Zone Sandbox Layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
         {/* Left Zone: Live Stage + Interactive Ladder Diagram */}
         <div className="space-y-5 min-w-0">
           <ProcessStage scenario={scenario} state={simState} />
@@ -415,6 +493,9 @@ export function SimulatorView() {
           )}
         </aside>
       </div>
+          <LadderExportModal open={exportOpen} program={scenario.program} onClose={() => setExportOpen(false)} />
+        </>
+      )}
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { Check, Flame, Heart, Infinity as InfinityIcon, Lock, Play, RotateCcw, Shirt, Star, Trophy } from 'lucide-react';
+import { Check, Flame, Heart, Infinity as InfinityIcon, Play, RotateCcw, Shirt, Star, Trophy } from 'lucide-react';
 import { WORLDS } from '../../data/curriculum';
 import { usePlcStore } from '../../store/usePlcStore';
 import { getDueReviewKeys } from '../../engine/progression';
@@ -10,7 +10,7 @@ import { playBell, playTap } from '../../engine/soundEngine';
 export function LearnPathView() {
   const progress = usePlcStore((s) => s.progress);
   const mascotLoadout = usePlcStore((s) => s.mascotLoadout);
-  const startLesson = usePlcStore((s) => s.startLesson);
+  const jumpToWorldLesson = usePlcStore((s) => s.jumpToWorldLesson);
   const startReviewSession = usePlcStore((s) => s.startReviewSession);
   const setActiveTab = usePlcStore((s) => s.setActiveTab);
   const setWardrobeOpen = usePlcStore((s) => s.setWardrobeOpen);
@@ -20,11 +20,11 @@ export function LearnPathView() {
   const totalLessons = WORLDS.reduce((sum, w) => sum + w.lessons.length, 0);
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 md:px-8 py-6 md:py-8 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8 items-start">
+    <div className="max-w-[1200px] mx-auto px-4 md:px-8 py-6 md:py-8 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8 items-start stage-enter">
       {/* Main Vertical Progression Path */}
-      <main className="space-y-10">
+      <main className="space-y-8">
         {/* Calm Apple-clean Hero Strip with Interactive BitBot */}
-        <section className="card-duo p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="card-duo card-pop-in p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <BitBotMascot
               loadout={mascotLoadout}
@@ -40,7 +40,7 @@ export function LearnPathView() {
                 Jalur Zero to Hero PLC
               </p>
               <h1 className="text-xl md:text-2xl font-black text-[#4B4B4B] leading-tight">
-                11 World · {totalLessons} Pelajaran · {ALL_QUESTIONS.length} Soal
+                11 World · {totalLessons} Pelajaran · {ALL_QUESTIONS.length.toLocaleString('id-ID')} Soal
               </h1>
               <button
                 type="button"
@@ -71,28 +71,53 @@ export function LearnPathView() {
           </div>
         </section>
 
-        {/* Vertically Connected 11 Worlds */}
+        {/* Compact Instant World Jumper */}
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Lompat cepat ke World">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#AFAFAF] mr-1">
+            Lompat:
+          </span>
+          {WORLDS.map((w) => {
+            const done = w.lessons.every((l) => progress.completedLessonIds.includes(l.id));
+            return (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => {
+                  playTap();
+                  document.getElementById(`world-sec-${w.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`h-8 px-2.5 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
+                  done
+                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                    : 'bg-[#F1F5F9] text-[#4B4B4B] hover:bg-[#100F3E] hover:text-white'
+                }`}
+              >
+                W{w.id}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Vertically Connected 11 Worlds (all freely jumpable!) */}
         <div className="space-y-8">
           {WORLDS.map((world) => {
-            const isUnlocked = progress.unlockedWorldIds.includes(world.id);
             const completedCount = world.lessons.filter((l) =>
               progress.completedLessonIds.includes(l.id)
             ).length;
 
             return (
               <section
+                id={`world-sec-${world.id}`}
                 key={world.id}
                 aria-label={`${world.code}: ${world.title}`}
-                className="relative"
+                className="relative scroll-mt-20"
               >
                 {/* World Banner */}
                 <div
-                  className={`rounded-2xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    isUnlocked ? '' : 'opacity-70'
-                  }`}
+                  className="rounded-2xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-interactive"
                   style={{
-                    backgroundColor: isUnlocked ? world.accentColor : '#94A3B8',
-                    boxShadow: `0 4px 0 ${isUnlocked ? world.accentShadow : '#64748B'}`,
+                    backgroundColor: world.accentColor,
+                    boxShadow: `0 4px 0 ${world.accentShadow}`,
                   }}
                 >
                   <div>
@@ -107,26 +132,20 @@ export function LearnPathView() {
                     </p>
                   </div>
                   <div className="shrink-0">
-                    {!isUnlocked ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-xl bg-black/20">
-                        <Lock className="w-3.5 h-3.5" />
-                        Terkunci
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const firstUnfinished =
-                            world.lessons.find((l) => !progress.completedLessonIds.includes(l.id)) ??
-                            world.lessons[0];
-                          startLesson(firstUnfinished.id);
-                        }}
-                        className="btn-duo btn-duo-dark h-10 px-4 text-xs"
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        {completedCount === world.lessons.length ? 'Ulangi' : 'Lanjut'}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTap();
+                        const firstUnfinished =
+                          world.lessons.find((l) => !progress.completedLessonIds.includes(l.id)) ??
+                          world.lessons[0];
+                        jumpToWorldLesson(world.id, firstUnfinished.id);
+                      }}
+                      className="btn-duo btn-duo-dark h-10 px-4 text-xs"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {completedCount === world.lessons.length ? 'Ulangi' : 'Buka'}
+                    </button>
                   </div>
                 </div>
 
@@ -140,10 +159,6 @@ export function LearnPathView() {
 
                   {world.lessons.map((lesson, idx) => {
                     const isDone = progress.completedLessonIds.includes(lesson.id);
-                    const prevDone =
-                      idx === 0 ||
-                      progress.completedLessonIds.includes(world.lessons[idx - 1].id);
-                    const canOpen = isUnlocked && (isDone || prevDone || idx === 0);
                     const offsetClass =
                       idx % 3 === 1 ? 'md:translate-x-10' : idx % 3 === 2 ? 'md:-translate-x-10' : '';
 
@@ -154,18 +169,18 @@ export function LearnPathView() {
                       >
                         <button
                           type="button"
-                          disabled={!canOpen}
-                          onClick={() => startLesson(lesson.id)}
+                          onClick={() => {
+                            playTap();
+                            jumpToWorldLesson(world.id, lesson.id);
+                          }}
                           aria-label={`Buka pelajaran ${lesson.title}`}
-                          className={`w-16 h-16 shrink-0 rounded-full flex items-center justify-center border-4 transition-transform cursor-pointer disabled:cursor-not-allowed ${
+                          className={`w-16 h-16 shrink-0 rounded-full flex items-center justify-center border-4 transition-transform cursor-pointer hover:scale-110 active:scale-95 ${
                             isDone
                               ? 'bg-[#FFC800] border-[#FFF3B0] text-[#7A5900] shadow-[0_5px_0_#D9AA00]'
-                              : canOpen
-                                ? 'text-white border-white hover:scale-105 active:translate-y-1'
-                                : 'bg-[#E5E5E5] border-white text-[#AFAFAF] shadow-[0_4px_0_#CFCFCF]'
+                              : 'text-white border-white'
                           }`}
                           style={
-                            canOpen && !isDone
+                            !isDone
                               ? {
                                   backgroundColor: world.accentColor,
                                   boxShadow: `0 5px 0 ${world.accentShadow}`,
@@ -175,23 +190,21 @@ export function LearnPathView() {
                         >
                           {isDone ? (
                             <Check className="w-7 h-7 stroke-[3]" />
-                          ) : canOpen ? (
-                            <span className="text-lg font-black">{lesson.order}</span>
                           ) : (
-                            <Lock className="w-5 h-5" />
+                            <span className="text-lg font-black">{lesson.order}</span>
                           )}
                         </button>
 
                         <button
                           type="button"
-                          disabled={!canOpen}
-                          onClick={() => startLesson(lesson.id)}
-                          className={`flex-1 text-left p-3.5 rounded-2xl border-2 bg-white transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                          onClick={() => {
+                            playTap();
+                            jumpToWorldLesson(world.id, lesson.id);
+                          }}
+                          className={`card-interactive flex-1 text-left p-3.5 rounded-2xl border-2 bg-white cursor-pointer ${
                             isDone
                               ? 'border-[#FFC800]/60 hover:bg-[#FFFDF0]'
-                              : canOpen
-                                ? 'border-[#E5E5E5] hover:border-[#1CB0F6]'
-                                : 'border-[#E5E5E5] opacity-60'
+                              : 'border-[#E5E5E5] hover:border-[#1CB0F6]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#777777] mb-0.5">
@@ -229,7 +242,7 @@ export function LearnPathView() {
           </div>
           <div className="h-3 rounded-full bg-[#E5E5E5] overflow-hidden mb-3">
             <div
-              className="h-full bg-[#58CC02] transition-all duration-500 rounded-full"
+              className="h-full bg-[#58CC02] transition-all duration-500 rounded-full progress-shimmer"
               style={{ width: `${dailyPct}%` }}
             />
           </div>

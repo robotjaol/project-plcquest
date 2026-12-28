@@ -42,7 +42,7 @@ export function MascotWardrobeModal({ open, onClose }: MascotWardrobeModalProps)
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[820px] max-h-[90vh] bg-white rounded-3xl border-2 border-[#E5E5E5] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[820px] max-h-[90vh] bg-white rounded-3xl border-2 border-[#E5E5E5] shadow-2xl overflow-hidden flex flex-col modal-spring-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Minimal Apple-clean header */}

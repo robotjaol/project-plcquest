@@ -1,13 +1,13 @@
 import type { AppTab } from '../../store/usePlcStore';
 import { usePlcStore } from '../../store/usePlcStore';
 import { BitBotMascot } from '../mascot/BitBotMascot';
-import { playTap } from '../../engine/soundEngine';
+import { playSwitchClick, playTap } from '../../engine/soundEngine';
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string }> = [
   { id: 'belajar', label: 'Belajar' },
+  { id: 'latihan', label: 'Latihan' },
   { id: 'simulator', label: 'Simulator' },
   { id: 'instruksi', label: 'Instruksi' },
-  { id: 'kasus', label: 'Kasus' },
   { id: 'analitik', label: 'Analitik' },
 ];
 
@@ -24,7 +24,10 @@ export function TopNav() {
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
-          onClick={() => setActiveTab('belajar')}
+          onClick={() => {
+            playSwitchClick(true);
+            setActiveTab('belajar');
+          }}
           className="text-xl font-black tracking-tight text-[#58CC02] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58CC02] rounded-lg px-1"
           aria-label="Kembali ke beranda PLC QUEST"
         >
@@ -39,7 +42,10 @@ export function TopNav() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  playSwitchClick(true);
+                  setActiveTab(item.id);
+                }}
                 className={`relative py-2 text-sm font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6] rounded-md ${
                   active ? 'text-[#58CC02]' : 'text-[#777777] hover:text-[#4B4B4B]'
                 }`}

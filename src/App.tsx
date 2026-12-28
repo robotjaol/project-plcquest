@@ -6,8 +6,8 @@ import { OnboardingView } from './components/views/OnboardingView';
 import { LearnPathView } from './components/views/LearnPathView';
 import { LessonSessionView } from './components/views/LessonSessionView';
 import { SimulatorView } from './components/views/SimulatorView';
+import { PracticeTracksView } from './components/views/PracticeTracksView';
 import { InstructionExplorerView } from './components/views/InstructionExplorerView';
-import { CaseStudiesView } from './components/views/CaseStudiesView';
 import { AnalyticsView } from './components/views/AnalyticsView';
 import { SplashScreen } from './components/mascot/SplashScreen';
 import { MascotWardrobeModal } from './components/mascot/MascotWardrobeModal';
@@ -68,7 +68,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed top-20 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#100F3E] text-white text-xs font-extrabold shadow-lg border border-white/15"
+          className="fixed top-20 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#100F3E] text-white text-xs font-extrabold shadow-lg border border-white/15 modal-spring-in"
         >
           {toastMessage}
         </div>
@@ -78,12 +78,12 @@ export default function App() {
         <LessonSessionView />
       ) : activeTab === 'belajar' ? (
         <LearnPathView />
+      ) : activeTab === 'latihan' ? (
+        <PracticeTracksView />
       ) : activeTab === 'simulator' ? (
         <SimulatorView />
       ) : activeTab === 'instruksi' ? (
         <InstructionExplorerView />
-      ) : activeTab === 'kasus' ? (
-        <CaseStudiesView />
       ) : (
         <AnalyticsView />
       )}

@@ -1,13 +1,14 @@
-import { BarChart3, BookOpen, Compass, Cpu, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, Compass, Cpu, Target } from 'lucide-react';
 import type { AppTab } from '../../store/usePlcStore';
 import { usePlcStore } from '../../store/usePlcStore';
+import { playSwitchClick } from '../../engine/soundEngine';
 
 const ITEMS: Array<{ id: AppTab; label: string; Icon: typeof Compass }> = [
   { id: 'belajar', label: 'Belajar', Icon: Compass },
-  { id: 'simulator', label: 'Simulator', Icon: Cpu },
-  { id: 'instruksi', label: 'Instruksi', Icon: BookOpen },
-  { id: 'kasus', label: 'Kasus', Icon: Wrench },
-  { id: 'analitik', label: 'Analitik', Icon: BarChart3 },
+  { id: 'latihan', label: 'Latihan', Icon: Target },
+  { id: 'simulator', label: 'Sim', Icon: Cpu },
+  { id: 'instruksi', label: 'Kode', Icon: BookOpen },
+  { id: 'analitik', label: 'Progres', Icon: BarChart3 },
 ];
 
 export function MobileNav() {
@@ -25,7 +26,10 @@ export function MobileNav() {
           <button
             key={id}
             type="button"
-            onClick={() => setActiveTab(id)}
+            onClick={() => {
+              playSwitchClick(true);
+              setActiveTab(id);
+            }}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold cursor-pointer ${
               active ? 'text-[#58CC02]' : 'text-[#777777]'
             }`}

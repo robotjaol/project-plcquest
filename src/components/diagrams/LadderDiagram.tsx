@@ -83,14 +83,16 @@ function renderContactSvg(
           strokeDasharray="4 2"
         />
       )}
-      {/* Left & Right connecting wires */}
+      {/* Left & Right connecting wires with live animated current pulses */}
       <line
         x1={x}
         y1={y}
         x2={mid - gap}
         y2={y}
         stroke={strokeLeft}
-        strokeWidth={inActive ? 3 : 2}
+        strokeWidth={inActive ? 3.5 : 2}
+        strokeDasharray={inActive ? '7 5' : 'none'}
+        className={inActive ? 'ladder-flow-active' : ''}
       />
       <line
         x1={mid + gap}
@@ -98,7 +100,9 @@ function renderContactSvg(
         x2={x + w}
         y2={y}
         stroke={strokeRight}
-        strokeWidth={active ? 3 : 2}
+        strokeWidth={active ? 3.5 : 2}
+        strokeDasharray={active ? '7 5' : 'none'}
+        className={active ? 'ladder-flow-active' : ''}
       />
       {/* Contact plates */}
       <line x1={mid - gap} y1={y - 14} x2={mid - gap} y2={y + 14} stroke={strokeBody} strokeWidth={2.8} strokeLinecap="round" />
@@ -175,8 +179,26 @@ function renderCoilSvg(
           strokeDasharray="4 2"
         />
       )}
-      <line x1={x} y1={y} x2={mid - 16} y2={y} stroke={strokeWire} strokeWidth={inActive ? 3 : 2} />
-      <line x1={mid + 16} y1={y} x2={x + w} y2={y} stroke={strokeWire} strokeWidth={inActive ? 3 : 2} />
+      <line
+        x1={x}
+        y1={y}
+        x2={mid - 16}
+        y2={y}
+        stroke={strokeWire}
+        strokeWidth={inActive ? 3.5 : 2}
+        strokeDasharray={inActive ? '7 5' : 'none'}
+        className={inActive ? 'ladder-flow-active' : ''}
+      />
+      <line
+        x1={mid + 16}
+        y1={y}
+        x2={x + w}
+        y2={y}
+        stroke={strokeWire}
+        strokeWidth={inActive ? 3.5 : 2}
+        strokeDasharray={inActive ? '7 5' : 'none'}
+        className={inActive ? 'ladder-flow-active' : ''}
+      />
       {/* Parentheses arc coil */}
       <path
         d={`M ${mid - 11} ${y - 14} Q ${mid - 21} ${y} ${mid - 11} ${y + 14}`}
@@ -284,9 +306,27 @@ function renderBlockSvg(
 
   return (
     <g key={el.id}>
-      {/* Left/Right wires */}
-      <line x1={x} y1={y} x2={boxX} y2={y} stroke={inActive ? ENERGIZED : idle} strokeWidth={inActive ? 3 : 2} />
-      <line x1={boxX + boxW} y1={y} x2={x + w} y2={y} stroke={outActive ? ENERGIZED : idle} strokeWidth={outActive ? 3 : 2} />
+      {/* Left/Right wires with live current pulse */}
+      <line
+        x1={x}
+        y1={y}
+        x2={boxX}
+        y2={y}
+        stroke={inActive ? ENERGIZED : idle}
+        strokeWidth={inActive ? 3.5 : 2}
+        strokeDasharray={inActive ? '7 5' : 'none'}
+        className={inActive ? 'ladder-flow-active' : ''}
+      />
+      <line
+        x1={boxX + boxW}
+        y1={y}
+        x2={x + w}
+        y2={y}
+        stroke={outActive ? ENERGIZED : idle}
+        strokeWidth={outActive ? 3.5 : 2}
+        strokeDasharray={outActive ? '7 5' : 'none'}
+        className={outActive ? 'ladder-flow-active' : ''}
+      />
       {/* Box container */}
       <rect x={boxX} y={boxY} width={boxW} height={boxH + (liveLine ? 14 : 0)} rx={8} fill={bodyBg} stroke={borderColor} strokeWidth={2} />
       <path d={`M ${boxX} ${boxY + 24} L ${boxX + boxW} ${boxY + 24}`} stroke={borderColor} strokeWidth={1.2} />
@@ -341,17 +381,41 @@ function renderBlockSvg(
         </g>
       ))}
       {liveLine && (
-        <text
-          x={boxX + boxW / 2}
-          y={boxY + boxH + 6}
-          textAnchor="middle"
-          fill={outActive ? ENERGIZED : dark ? '#38BDF8' : '#0284C7'}
-          fontSize={9}
-          fontWeight={800}
-          fontFamily="JetBrains Mono, monospace"
-        >
-          {liveLine}
-        </text>
+        <>
+          {state && el.instanceName && (el.instanceName in state.timers || el.instanceName in state.counters) && (
+            <>
+              <rect x={boxX + 8} y={boxY + boxH - 9} width={boxW - 16} height={5} rx={2.5} fill={dark ? '#1E293B' : '#E2E8F0'} />
+              <rect
+                x={boxX + 8}
+                y={boxY + boxH - 9}
+                width={Math.max(
+                  0,
+                  Math.min(
+                    boxW - 16,
+                    ((el.instanceName in state.timers
+                      ? state.timers[el.instanceName].ET / Math.max(1, state.timers[el.instanceName].PT)
+                      : state.counters[el.instanceName].CV / Math.max(1, state.counters[el.instanceName].PV)) *
+                      (boxW - 16))
+                  )
+                )}
+                height={5}
+                rx={2.5}
+                fill={outActive ? ENERGIZED : '#FFC800'}
+              />
+            </>
+          )}
+          <text
+            x={boxX + boxW / 2}
+            y={boxY + boxH + 8}
+            textAnchor="middle"
+            fill={outActive ? ENERGIZED : dark ? '#38BDF8' : '#0284C7'}
+            fontSize={9}
+            fontWeight={800}
+            fontFamily="JetBrains Mono, monospace"
+          >
+            {liveLine}
+          </text>
+        </>
       )}
     </g>
   );
@@ -441,10 +505,10 @@ export function LadderDiagram({
             <div
               key={net.id}
               className={`px-3 py-3 transition-colors ${
-                isHighlighted
+                isHighlighted || netRes?.outputEnergized
                   ? dark
-                    ? 'bg-[#58CC02]/10'
-                    : 'bg-[#58CC02]/8'
+                    ? 'bg-[#58CC02]/8'
+                    : 'bg-[#58CC02]/6'
                   : ''
               }`}
             >
@@ -551,7 +615,9 @@ export function LadderDiagram({
                     x2={railRight}
                     y2={baseY}
                     stroke={netRes ? (netRes.outputEnergized ? ENERGIZED : dark ? IDLE_DARK : IDLE_LIGHT) : dark ? IDLE_DARK : IDLE_LIGHT}
-                    strokeWidth={netRes?.outputEnergized ? 3 : 2}
+                    strokeWidth={netRes?.outputEnergized ? 3.5 : 2}
+                    strokeDasharray={netRes?.outputEnergized ? '7 5' : 'none'}
+                    className={netRes?.outputEnergized ? 'ladder-flow-active' : ''}
                   />
                 </svg>
               </div>

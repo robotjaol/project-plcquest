@@ -4,11 +4,13 @@ import { INSTRUCTION_CATEGORIES, INSTRUCTIONS } from '../../data/instructions';
 import { VENDOR_LIST, VENDOR_PROFILES } from '../../data/vendors';
 import { GLOSSARY_TERMS, SYMBOL_REFERENCE } from '../../data/glossary';
 import { LadderDiagram } from '../diagrams/LadderDiagram';
+import { LiveHandbookView } from './LiveHandbookView';
+import { playSwitchClick } from '../../engine/soundEngine';
 
-type SubTab = 'instruksi' | 'glosarium' | 'simbol' | 'vendor';
+type SubTab = 'buku' | 'instruksi' | 'glosarium' | 'simbol' | 'vendor';
 
 export function InstructionExplorerView() {
-  const [subTab, setSubTab] = useState<SubTab>('instruksi');
+  const [subTab, setSubTab] = useState<SubTab>('buku');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('Semua');
   const [selectedId, setSelectedId] = useState<string>(INSTRUCTIONS[0].id);
@@ -42,10 +44,10 @@ export function InstructionExplorerView() {
   }, [query]);
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-6">
+    <main className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-6 stage-enter">
       {/* Header */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="min-w-0">
           <p className="text-xs font-extrabold uppercase tracking-wider text-[#58CC02] mb-1">
             Referensi Teknis Multi-Vendor
           </p>
@@ -57,11 +59,12 @@ export function InstructionExplorerView() {
           </p>
         </div>
         {/* Segmented Tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F1F5F9] self-start">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F1F5F9] self-start shrink-0 overflow-x-auto max-w-full">
           {(
             [
+              ['buku', 'Buku Live'],
               ['instruksi', 'Instruksi'],
-              ['vendor', 'Profil Vendor'],
+              ['vendor', 'Vendor'],
               ['simbol', 'Simbol'],
               ['glosarium', 'Glosarium'],
             ] as const
@@ -69,8 +72,11 @@ export function InstructionExplorerView() {
             <button
               key={id}
               type="button"
-              onClick={() => setSubTab(id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
+              onClick={() => {
+                playSwitchClick(true);
+                setSubTab(id);
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 subTab === id
                   ? 'bg-white text-[#4B4B4B] shadow-sm'
                   : 'text-[#777777] hover:text-[#4B4B4B]'
@@ -81,6 +87,8 @@ export function InstructionExplorerView() {
           ))}
         </div>
       </section>
+
+      {subTab === 'buku' && <LiveHandbookView />}
 
       {subTab === 'instruksi' && (
         <div className="space-y-4">
@@ -143,7 +151,7 @@ export function InstructionExplorerView() {
             </div>
 
             {activeInst && (
-              <article className="card-duo p-6 space-y-5 min-w-0">
+              <article key={activeInst.id} className="card-duo card-pop-in p-6 space-y-5 min-w-0">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E5E5] pb-4">
                   <div>
                     <p className="text-xs font-bold text-[#1CB0F6] mb-1">
@@ -232,8 +240,8 @@ export function InstructionExplorerView() {
 
       {subTab === 'vendor' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {VENDOR_LIST.map((v) => (
-            <div key={v.id} className="card-duo p-5 space-y-3">
+          {VENDOR_LIST.map((v, idx) => (
+            <div key={v.id} style={{ animationDelay: `${idx * 45}ms` }} className="card-duo card-pop-in card-interactive p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-black text-[#4B4B4B]">{v.name}</h2>
                 <span className="font-mono text-xs font-extrabold" style={{ color: v.accentColor }}>
@@ -293,8 +301,8 @@ export function InstructionExplorerView() {
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredGlossary.map((g) => (
-              <div key={g.term} className="card-duo p-5 space-y-2">
+            {filteredGlossary.map((g, idx) => (
+              <div key={g.term} style={{ animationDelay: `${Math.min(idx, 10) * 30}ms` }} className="card-duo card-pop-in card-interactive p-5 space-y-2">
                 <p className="text-[11px] font-bold text-[#1CB0F6]">{g.category} · {g.englishRef}</p>
                 <h2 className="text-base font-black text-[#4B4B4B]">{g.term}</h2>
                 <p className="text-xs text-[#4B4B4B] leading-relaxed">{g.definition}</p>

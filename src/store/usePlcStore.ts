@@ -14,8 +14,9 @@ import { QUESTIONS_BY_ID } from '../data/questions';
 import { clearProgressStorage, loadProgressFromIdb, saveProgressToIdb } from './indexedDb';
 import { DEFAULT_MASCOT_LOADOUT, type MascotCategory, type MascotLoadout } from '../types/mascot';
 import { setSoundEnabled } from '../engine/soundEngine';
+import type { PracticeTrackId, PracticeTrackProgressMap } from '../types/practice';
 
-export type AppTab = 'belajar' | 'simulator' | 'instruksi' | 'kasus' | 'analitik';
+export type AppTab = 'belajar' | 'latihan' | 'simulator' | 'instruksi' | 'analitik';
 
 interface PlcStoreState {
   hydrated: boolean;
@@ -28,10 +29,14 @@ interface PlcStoreState {
   toastMessage: string | null;
   mascotLoadout: MascotLoadout;
   wardrobeOpen: boolean;
+  practiceTrackProgress: PracticeTrackProgressMap;
+  solvedBlankIds: string[];
+  triedHmiIds: string[];
 
   hydrate: () => Promise<void>;
   setActiveTab: (tab: AppTab) => void;
   startLesson: (lessonId: string) => void;
+  jumpToWorldLesson: (worldId: number, lessonId: string) => void;
   exitLesson: () => void;
   startReviewSession: () => void;
   setActiveSimScenario: (scenarioId: string) => void;
@@ -43,6 +48,16 @@ interface PlcStoreState {
   completeLesson: (lessonId: string, bonusXp?: number) => void;
   completeCaseStudy: (caseId: string) => void;
   markSimulationTried: (scenarioId: string) => void;
+  recordPracticeStageComplete: (
+    trackId: PracticeTrackId,
+    stageNumber: number,
+    correctCount: number,
+    totalCount: number
+  ) => void;
+  markBlankChallengeSolved: (challengeId: string) => void;
+  markHmiCaseTried: (caseId: string) => void;
+  exportBackupJson: () => string;
+  importBackupJson: (raw: string) => { ok: boolean; message: string };
   refillHearts: () => void;
   setMascotItem: (category: MascotCategory, itemId: string) => void;
   setMascotLoadout: (loadout: MascotLoadout) => void;
@@ -54,6 +69,72 @@ interface PlcStoreState {
 
 const PREF_KEY = 'plc_quest_prefs_v1';
 const MASCOT_KEY = 'plc_quest_mascot_v1';
+const TRACK_PROGRESS_KEY = 'plc_quest_tracks_v1';
+const BLANK_SOLVED_KEY = 'plc_quest_blank_solved_v1';
+const HMI_TRIED_KEY = 'plc_quest_hmi_tried_v1';
+
+function readTriedHmi(): string[] {
+  try {
+    const raw = localStorage.getItem(HMI_TRIED_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore
+  }
+  return [];
+}
+
+function writeTriedHmi(ids: string[]) {
+  try {
+    localStorage.setItem(HMI_TRIED_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore
+  }
+}
+
+const EMPTY_TRACK_PROGRESS: PracticeTrackProgressMap = {
+  sensor: {},
+  maintenance: {},
+  ladder: {},
+  sjt: {},
+};
+
+function readTrackProgress(): PracticeTrackProgressMap {
+  try {
+    const raw = localStorage.getItem(TRACK_PROGRESS_KEY);
+    if (raw) {
+      return { ...EMPTY_TRACK_PROGRESS, ...JSON.parse(raw) };
+    }
+  } catch {
+    // Ignore
+  }
+  return { sensor: {}, maintenance: {}, ladder: {}, sjt: {} };
+}
+
+function writeTrackProgress(map: PracticeTrackProgressMap) {
+  try {
+    localStorage.setItem(TRACK_PROGRESS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore
+  }
+}
+
+function readSolvedBlanks(): string[] {
+  try {
+    const raw = localStorage.getItem(BLANK_SOLVED_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore
+  }
+  return [];
+}
+
+function writeSolvedBlanks(ids: string[]) {
+  try {
+    localStorage.setItem(BLANK_SOLVED_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore
+  }
+}
 
 function readMascot(): MascotLoadout {
   try {
@@ -137,6 +218,9 @@ export const usePlcStore = create<PlcStoreState>((set, get) => ({
   toastMessage: null,
   mascotLoadout: readMascot(),
   wardrobeOpen: false,
+  practiceTrackProgress: readTrackProgress(),
+  solvedBlankIds: readSolvedBlanks(),
+  triedHmiIds: readTriedHmi(),
 
   hydrate: async () => {
     const saved = await loadProgressFromIdb();
@@ -180,6 +264,19 @@ export const usePlcStore = create<PlcStoreState>((set, get) => ({
       activeLessonId: lessonId,
       reviewModeActive: false,
     }),
+
+  jumpToWorldLesson: (worldId, lessonId) => {
+    const current = get().progress;
+    const nextUnlocked = Array.from(new Set([...current.unlockedWorldIds, worldId])).sort((a, b) => a - b);
+    const next = { ...current, unlockedWorldIds: nextUnlocked };
+    saveProgressToIdb(next);
+    set({
+      progress: next,
+      activeTab: 'belajar',
+      activeLessonId: lessonId,
+      reviewModeActive: false,
+    });
+  },
 
   exitLesson: () =>
     set({
@@ -381,6 +478,138 @@ export const usePlcStore = create<PlcStoreState>((set, get) => ({
     }
     saveProgressToIdb(draft);
     set({ progress: draft });
+  },
+
+  recordPracticeStageComplete: (trackId, stageNumber, correctCount, totalCount) => {
+    const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 100;
+    const currentMap = get().practiceTrackProgress;
+    const prev = currentMap[trackId]?.[stageNumber];
+    const nextRecord = {
+      completed: true,
+      bestAccuracy: Math.max(prev?.bestAccuracy ?? 0, accuracy),
+      bestScore: Math.max(prev?.bestScore ?? 0, correctCount),
+      totalQuestions: totalCount,
+      attempts: (prev?.attempts ?? 0) + 1,
+      lastPlayedAt: Date.now(),
+    };
+    const nextMap: PracticeTrackProgressMap = {
+      ...currentMap,
+      [trackId]: {
+        ...currentMap[trackId],
+        [stageNumber]: nextRecord,
+      },
+    };
+    writeTrackProgress(nextMap);
+
+    const earn = prev ? 10 : Math.max(20, correctCount * 3);
+    const now = Date.now();
+    const todayKey = getTodayKey();
+    const p = get().progress;
+    const draft: LearnerProgress = {
+      ...p,
+      xp: p.xp + earn,
+      todayXp: (p.lastActiveDate === todayKey ? p.todayXp : 0) + earn,
+      lastActiveDate: todayKey,
+      streakDays: computeUpdatedStreak(p.streakDays, p.lastActiveDate, todayKey),
+      xpLog: [
+        { id: `tr-${now}`, reason: `Stage ${stageNumber} (${trackId})`, amount: earn, timestamp: now },
+        ...p.xpLog,
+      ].slice(0, 40),
+    };
+    saveProgressToIdb(draft);
+    set({
+      practiceTrackProgress: nextMap,
+      progress: draft,
+      toastMessage: `Stage ${stageNumber} selesai! +${earn} XP (${accuracy}%)`,
+    });
+  },
+
+  markBlankChallengeSolved: (challengeId) => {
+    const current = get().solvedBlankIds;
+    if (current.includes(challengeId)) return;
+    const nextIds = [...current, challengeId];
+    writeSolvedBlanks(nextIds);
+    const p = get().progress;
+    const todayKey = getTodayKey();
+    const draft: LearnerProgress = {
+      ...p,
+      xp: p.xp + 25,
+      todayXp: (p.lastActiveDate === todayKey ? p.todayXp : 0) + 25,
+      lastActiveDate: todayKey,
+    };
+    saveProgressToIdb(draft);
+    set({
+      solvedBlankIds: nextIds,
+      progress: draft,
+      toastMessage: 'Rangkaian lulus uji! +25 XP',
+    });
+  },
+
+  markHmiCaseTried: (caseId) => {
+    const current = get().triedHmiIds;
+    if (current.includes(caseId)) return;
+    const nextIds = [...current, caseId];
+    writeTriedHmi(nextIds);
+    set({ triedHmiIds: nextIds });
+  },
+
+  exportBackupJson: () => {
+    const s = get();
+    return JSON.stringify(
+      {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        progress: s.progress,
+        mascotLoadout: s.mascotLoadout,
+        practiceTrackProgress: s.practiceTrackProgress,
+        solvedBlankIds: s.solvedBlankIds,
+        triedHmiIds: s.triedHmiIds,
+      },
+      null,
+      2
+    );
+  },
+
+  importBackupJson: (raw) => {
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !parsed.progress) {
+        return { ok: false, message: 'Format file backup tidak valid.' };
+      }
+      const nextProgress: LearnerProgress = {
+        ...createInitialProgress(parsed.progress.selectedVendor || 'IEC'),
+        ...parsed.progress,
+        hearts: MAX_HEARTS,
+        onboarded: true,
+      };
+      const nextTracks: PracticeTrackProgressMap = {
+        ...EMPTY_TRACK_PROGRESS,
+        ...(parsed.practiceTrackProgress ?? {}),
+      };
+      const nextBlanks = Array.isArray(parsed.solvedBlankIds) ? parsed.solvedBlankIds : [];
+      const nextHmi = Array.isArray(parsed.triedHmiIds) ? parsed.triedHmiIds : [];
+      const nextMascot = parsed.mascotLoadout
+        ? { ...DEFAULT_MASCOT_LOADOUT, ...parsed.mascotLoadout }
+        : get().mascotLoadout;
+
+      saveProgressToIdb(nextProgress);
+      writeTrackProgress(nextTracks);
+      writeSolvedBlanks(nextBlanks);
+      writeTriedHmi(nextHmi);
+      writeMascot(nextMascot);
+
+      set({
+        progress: nextProgress,
+        practiceTrackProgress: nextTracks,
+        solvedBlankIds: nextBlanks,
+        triedHmiIds: nextHmi,
+        mascotLoadout: nextMascot,
+        toastMessage: 'Backup progres berhasil dipulihkan!',
+      });
+      return { ok: true, message: 'Backup progres berhasil dipulihkan!' };
+    } catch {
+      return { ok: false, message: 'Gagal membaca file JSON.' };
+    }
   },
 
   refillHearts: () => {
